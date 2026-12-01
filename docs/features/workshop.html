@@ -48,34 +48,31 @@ to download Workshop branding assets. For more information about general Steam b
 the <a href="/doc/marketing/branding">Steam Branding Guidelines</a>.
 <h2 class="bb_section"><a name="3"></a>Workshop Types</h2>
 There are two main types of Steam Workshop integration options available. Each has benefits and
-trade-offs, so you should think carefully about which option makes the most sense for your
-product.<br />
-<ol>
-    <li>
-        <a href="/doc/features/workshop/readytouse">Ready-to-use Workshop</a> - Anyone can upload
-        content and players can download content without any curation. This is best suited for
-        supporting a larger number of items, mods, or maps in your game, that are either simple or
-        complex in nature. You will likely need to do more work ahead of time to make an appropriate
-        editor or validation tool to make sure that authored content will function properly in your
-        game. Authors of these items will be able to update their content any time.<br />
-        <br />
-        Additionally, you will need to think about how your workshop can be implemented in a way
-        that makes it harder for bad actors to ship malicious or unsafe content. You'll want to keep
-        the Best Practices guide below handy, and think about whether or not an approval system
-        makes sense for your game.<br />
-        <br />
-    </li>
-    <li>
-        <a href="/doc/features/workshop/curated">Curated Workshop</a> - This is best suited to
-        maintaining tighter control over the items that are added and made available in your game,
-        but requires work and an update to add each item to your game. This is typically better for
-        smaller and less complex pieces of content such as weapons, hats, or other accessory items.
-        If these items are sold, a persistent item storage service (such as
-        <a href="/doc/features/inventory">Steam Inventory Service</a>) must be used to keep track of
-        which users have authority to equip items in-game, and a store must be built in-game to sell
-        items. Pricing is controlled by the developer.
-    </li>
-</ol>
+trade-offs, so you should think carefully about which option makes the most sense for your product.
+<h2 class="bb_subsection"><a name="4"></a>Ready-to-use Workshop</h2>
+Anyone can upload content and players can download content without any curation. This is best suited
+for supporting a larger number of items, mods, or maps in your game, that are either simple or
+complex in nature. You will likely need to do more work ahead of time to make an appropriate editor
+or validation tool to make sure that authored content will function properly in your game. Authors
+of these items will be able to update their content any time.<br />
+<br />
+Additionally, you will need to think about how your workshop can be implemented in a way that makes
+it harder for bad actors to ship malicious or unsafe content. You'll want to keep the Best Practices
+guide below handy, and think about whether or not an approval system makes sense for your game.<br />
+<br />
+For more details, security best practices, and integration guide:<br />
+<a href="/doc/features/workshop/readytouse" class="bb_button bb_button_blue">Learn More</a>
+<h2 class="bb_subsection"><a name="5"></a>Curated Workshop</h2>
+This is best suited to maintaining tighter control over the items that are added and made available
+in your game, but requires work and an update to add each item to your game. This is typically
+better for smaller and less complex pieces of content such as weapons, hats, or other accessory
+items. If these items are sold, a persistent item storage service (such as
+<a href="/doc/features/inventory">Steam Inventory Service</a>) must be used to keep track of which
+users have authority to equip items in-game, and a store must be built in-game to sell items.
+Pricing is controlled by the developer.<br />
+<br />
+For more details, best practices, and integration guide:<br />
+<a href="/doc/features/workshop/curated" class="bb_button bb_button_blue">Learn More</a>
 <h2 class="bb_section"><a name="announcing_and_launching"></a>Announcing and Launching</h2>
 <h2 class="bb_subsection"><a name="marketing"></a>Necessary Marketing Materials</h2>
 To prepare your Workshop for launch, you'll need to supply the following items:<br />
@@ -105,7 +102,7 @@ To prepare your Workshop for launch, you'll need to supply the following items:<
         your Workshop.
     </li>
 </ul>
-<h2 class="bb_subsection"><a name="4"></a>Launch Announcement &amp; Timing</h2>
+<h2 class="bb_subsection"><a name="6"></a>Launch Announcement &amp; Timing</h2>
 When you launch your Workshop integration, it may be a great opportunity to run a discount on your
 product to capitalize on the additional buzz of the new Workshop and to get a bunch of new players
 to use the Workshop. You can configure your own discount to run in conjunction with your Workshop
@@ -136,23 +133,24 @@ There are a couple ways to accomplish this:<br />
         with your tools.
     </li>
 </ol>
-<h2 class="bb_subsection"><a name="5"></a>Running a private beta</h2>
+<h2 class="bb_section"><a name="7"></a>Running a private beta</h2>
 Steam and the Steam Workshop makes it easy to run a private beta to allow a group of early testers
 to use your new tools and test the integration with the Workshop. This is a great way to get
 feedback on the flow of generating content and publishing and also to potentially launching your
 Workshop with a collection of items ready for fans to check out.<br />
 <br />
-There are two parts to this:<br />
+There are two parts to running a Workshop beta:<br />
 <ol>
     <li>
-        Beta of your game (via Steam) - The first step is to create an updated build of your game
-        and set it as a beta in Steam. This enables Steam to deliver a separate version of your game
-        that customers have to opt in to and can be optionally password protected.<br />
+        <strong>Beta of your game (via Steam)</strong> - The first step is to create an updated
+        build of your game and set it as a beta in Steam. This enables Steam to deliver a separate
+        version of your game that customers have to opt in to and can be optionally password
+        protected.<br />
     </li>
     <li>
-        Beta of your Workshop (via Group) - You can set up a group in the Steam Community and use
-        membership in that group to gate access to the Steam Workshop. Or, you can simply open
-        access to all customers that own your application.<br />
+        <strong>Beta of your Workshop (via Group)</strong> - You can set up a group in the Steam
+        Community and use membership in that group to gate access to the Steam Workshop. Or, you can
+        simply open access to all customers that own your application.<br />
         <ol>
             <li>
                 Create a Steam Community group to use for testing. You might want to leave it
@@ -175,10 +173,10 @@ There are two parts to this:<br />
         </ol>
     </li>
 </ol>
-<h2 class="bb_section"><a name="6"></a>Technical Implementation</h2>
+<h2 class="bb_section"><a name="8"></a>Technical Implementation</h2>
 For technical details on implementing Steam Workshop with your title, please see the
 <a href="/doc/features/workshop/implementation">Steam Workshop Implementation Guide</a>.
-<h2 class="bb_section"><a name="7"></a>Frequently Asked Questions</h2>
+<h2 class="bb_section"><a name="9"></a>Frequently Asked Questions</h2>
 <strong>Q. Can uploads be made from a game or tool via Family Sharing?</strong><br />
 A. No, uploading to the Steam Workshop cannot be done by a user that has a temporary license for the
 game or tool that does the uploading. This means users cannot upload content if they only own your
