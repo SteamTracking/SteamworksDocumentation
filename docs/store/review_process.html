@@ -308,7 +308,9 @@ settings.<br />
 <a href="/doc/sdk/uploading">Learn more about uploading to Steam</a>
 <h2 class="bb_subsection"><a name="23"></a>At Least One Build Configured</h2>
 Upload at least one build and set it live on the default branch, under SteamPipe &gt; Builds. The
-build on your default branch is the one we review.<br />
+build on your default branch is the one we review. Note that your app should included all required
+content downloaded through Steam. Your app cannot download additional content that is required to
+launch outside of Steam.<br />
 <br />
 Tips for review:<br />
 <ul>
@@ -330,7 +332,19 @@ Tips for review:<br />
     <li>
         <strong>Publish any pending Steamworks changes</strong><br />
         An "invalid app config" error usually means there are unpublished changes in your Steamworks
-        settings.
+        settings.<br />
+    </li>
+    <li>
+        <strong>Do not ship a single large executable</strong><br />
+        If your app is reasonability large, around 2 GB or more, do not build it such that is all
+        contained in your executable. Place your assets in a reasonable way your app can read and
+        use them, without having to temporarily unpack them first<br />
+    </li>
+    <li>
+        <strong>Do not encrypt your assets</strong><br />
+        In general, it is not recommended to encrypt your game assets for Steam. Encrypted assets
+        can cause large updates when you make a new build, with little benefit.
+        <a href="/doc/sdk/uploading#AppStructureBestPractices">See here for more info.</a>
     </li>
 </ul>
 <h2 class="bb_subsection"><a name="24"></a>Played Through Steam for Five Minutes</h2>
