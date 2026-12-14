@@ -47,7 +47,14 @@ The samples on the graph are colored as follows:<br />
         <strong>Red</strong> means your game is taking more than 2 vsync intervals to finish each
         frame.<br />
     </li>
-    <li><strong>Pink</strong> means SteamVR's compositor GPU preemption failed for some reason.</li>
+    <li>
+        <strong>Pink</strong> means SteamVR's compositor GPU preemption failed for some reason.<br />
+    </li>
+    <li><strong>Dark-Grey</strong> means the frame was never presented.<br /></li>
+    <li>
+        <strong>Dark-Green</strong> indicates the frame was presented once, but was predicted to the
+        wrong vsync.
+    </li>
 </ul>
 <br />
 The bottom row is drawn with a gradient color to show passage of time, with the gradient cycling
