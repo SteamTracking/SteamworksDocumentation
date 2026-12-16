@@ -527,6 +527,7 @@
     "steamhardware/steamframe/engines/unreal",
     "steamhardware/steamframe/input",
     "steamhardware/steamframe/loadgames",
+    "steamhardware/steamframe/reprojection",
     "steamhardware/steamframe/setup",
     "steamhardware/steamframe/vrpreferences",
     "steamhardware/steammachine",

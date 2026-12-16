@@ -1,0 +1,572 @@
+<h1>Reprojection</h1>
+The Steam Frame compositor implements several techniques to reproject or synthesize new frames when
+a game is <strong>missing a deadline</strong> or
+<strong>not able to keep up with the panel's refresh rate</strong>. SteamVR always performs
+late-stage spatial reprojection (also referred to as <strong>"time warp"</strong> with other
+technology stacks) and can <strong>optionally perform Motion Smoothing</strong> when enabled by the
+user (also referred to as motion reprojection or <strong>"space warp"</strong> with other technology
+stacks).<br />
+<br />
+These reprojection techniques may use spatial data (such as scene depth) or temporal data (such as
+motion vectors) to improve the quality of generated frames.
+<h2 class="bb_section"><a name="1"></a>Best practices</h2>
+<br />
+To achieve the <strong>best outcome</strong>, it is highly recommended that games submit
+<strong>depth information</strong>, <strong>motion vectors</strong>, and
+<strong>player movement (delta-poses)</strong>. Both OpenVR and OpenXR can accept these additional
+products of the game engine via the API listed in the table below:<br />
+<br />
+<table>
+    <tbody>
+        <tr>
+            <td><a href="#openvr_depth">OpenVR Depth-assisted reprojection</a></td>
+            <td>
+                <a
+                    href="https://github.com/ValveSoftware/openvr/wiki/IVRCompositor::Submit"
+                    target="_blank"
+                    rel="noreferrer"
+                    >IVRCompositor::Submit</a
+                >
+                with
+                <a
+                    href="https://github.com/ValveSoftware/openvr/blob/v2.15.6/headers/openvr.h#L191"
+                    target="_blank"
+                    rel="noreferrer"
+                    >VRTextureWithPoseAndDepth_t</a
+                >
+            </td>
+        </tr>
+        <tr>
+            <td><a href="#openvr_motion">OpenVR Depth+Motion-assisted reprojection</a></td>
+            <td>
+                <a
+                    href="https://github.com/ValveSoftware/openvr/wiki/IVRCompositor::Submit"
+                    target="_blank"
+                    rel="noreferrer"
+                    >IVRCompositor::Submit</a
+                >
+                with
+                <a
+                    href="https://github.com/ValveSoftware/openvr/blob/v2.15.6/headers/openvr.h#L202"
+                    target="_blank"
+                    rel="noreferrer"
+                    >VRTextureWithMotion_t</a
+                >
+            </td>
+        </tr>
+        <tr>
+            <td><a href="#openxr_depth">OpenXR Depth-assisted reprojection</a></td>
+            <td>
+                <a
+                    href="https://registry.khronos.org/OpenXR/specs/1.0/man/html/XR_KHR_composition_layer_depth.html"
+                    target="_blank"
+                    rel="noreferrer"
+                    >XR_KHR_composition_layer_depth</a
+                >
+                + <a href="#XR_VALVE_app_space_delta_pose">XR_VALVE_app_space_delta_pose</a>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <a href="#openxr_motion"
+                    >OpenXR Depth+Motion-assisted reprojection (Vendor-agnostic)</a
+                >
+                -- RECOMMENDED PATH
+            </td>
+            <td>
+                <a
+                    href="https://registry.khronos.org/OpenXR/specs/1.1/man/html/XR_EXT_frame_synthesis.html"
+                    target="_blank"
+                    rel="noreferrer"
+                    >XR_EXT_frame_synthesis</a
+                >
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <a
+                    href="https://developers.meta.com/vr/documentation/native/android/mobile-asw/"
+                    target="_blank"
+                    rel="noreferrer"
+                    >OpenXR Depth+Motion-assisted reprojection (Oculus)</a
+                >
+            </td>
+            <td>
+                <a
+                    href="https://registry.khronos.org/OpenXR/specs/1.0/man/html/XR_FB_space_warp.html"
+                    target="_blank"
+                    rel="noreferrer"
+                    >XR_FB_space_warp</a
+                >
+            </td>
+        </tr>
+    </tbody>
+</table>
+<br />
+You can <strong>visualize the depth or motion vectors</strong> submitted by using the
+<a href="/doc/steamframe/debugging#GameTextures"
+    >Draw Performance Assessment Game Textures in Headset</a
+>
+option.
+<h2 class="bb_section"><a name="openvr_depth"></a>OpenVR: Submitting depth information</h2>
+<br />
+Submitting depth information with OpenVR requires not only the depth buffer texture, but also the
+projection matrices, the range of the encoded depth values, and the pose used for rendering. The
+application must fill out - for each eye - the
+<code class="bb_code bb_code_inline nohighlight">vr::VRTextureWithPoseAndDepth_t</code> structure
+(instead of <code class="bb_code bb_code_inline nohighlight">vr::Texture_t</code>) and set the
+<code class="bb_code bb_code_inline nohighlight">Submit_TextureWithPoseAndDepth</code> bit in
+<code class="bb_code bb_code_inline nohighlight">nSubmitFlags</code>.<br />
+<div class="bb_code cpp">
+    vr::VRTextureWithPoseAndDepth_t texture = {}; // Color buffer (unchanged from before)
+    texture.handle = pColorTexture; texture.eType = vr::TextureType_DirectX; texture.eColorSpace =
+    vr::ColorSpace_Auto; // Depth information texture.depth.handle = pDepthTexture;
+    texture.depth.mProjection = vr::VRSystem()-&gt;GetProjectionMatrix( vr::Eye_Left, flNearZ,
+    flFarZ ); texture.depth.vRange = { 0.f, 1.f }; // The HMD pose this frame was rendered with
+    texture.mDeviceToAbsoluteTracking = hmdPose.mDeviceToAbsoluteTracking;
+    vr::VRCompositor()-&gt;Submit( vr::Eye_Left, &amp;texture, &amp;bounds,
+    vr::Submit_TextureWithPoseAndDepth );
+</div>
+<br />
+The <code class="bb_code bb_code_inline nohighlight">handle</code>,
+<code class="bb_code bb_code_inline nohighlight">eType</code> and
+<code class="bb_code bb_code_inline nohighlight">eColorSpace</code> fields are the same as for
+<code class="bb_code bb_code_inline nohighlight">vr::Texture_t</code>. The added fields are:<br />
+<br />
+<table>
+    <tbody>
+        <tr>
+            <th>Field</th>
+            <th>Description</th>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">depth.handle</code></td>
+            <td>
+                The depth texture for this eye. It must be the same type as the color texture (<code
+                    class="bb_code bb_code_inline nohighlight"
+                    >eType</code
+                >): an <code class="bb_code bb_code_inline nohighlight">ID3D11Texture2D*</code> for
+                D3D11, a pointer to a
+                <code class="bb_code bb_code_inline nohighlight">VRVulkanTextureData_t</code>
+                describing the depth image for Vulkan, etc.
+                <u
+                    >The compositor uses the same
+                    <code class="bb_code bb_code_inline nohighlight">pBounds</code> for both the
+                    color and depth textures.</u
+                >
+            </td>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">depth.mProjection</code></td>
+            <td>
+                The projection matrix the eye was rendered with, the one that produced the values in
+                the depth buffer. The compositor uses it to turn depth values back into distances,
+                so its near and far planes (and reversed Z, if used) must match the depth buffer.
+                <code class="bb_code bb_code_inline nohighlight"
+                    >IVRSystem::GetProjectionMatrix()</code
+                >
+                matrices work as-is.
+            </td>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">depth.vRange</code></td>
+            <td>
+                The min and max depth of the viewport, as with a D3D viewport's
+                <code class="bb_code bb_code_inline nohighlight">MinDepth</code>/<code
+                    class="bb_code bb_code_inline nohighlight"
+                    >MaxDepth</code
+                >
+                or <code class="bb_code bb_code_inline nohighlight">glDepthRange</code>. Normally
+                <code class="bb_code bb_code_inline nohighlight">{0, 1}</code>.
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <code class="bb_code bb_code_inline nohighlight">mDeviceToAbsoluteTracking</code>
+            </td>
+            <td>
+                The headset pose the eye was rendered with, in the tracking universe the app renders
+                in. Use the head pose, not the eye pose: the compositor adds its own eye-to-head
+                transform. Normally this is the headset pose returned by
+                <code class="bb_code bb_code_inline nohighlight">WaitGetPoses()</code>.
+            </td>
+        </tr>
+    </tbody>
+</table>
+<h2 class="bb_section"><a name="openvr_motion"></a>OpenVR: Submitting depth and motion vectors</h2>
+<br />
+Submitting motion vectors in addition to the depth information discussed above greatly aids the
+motion smoothing process. The application must fill out - for each eye - the
+<code class="bb_code bb_code_inline nohighlight">vr::VRTextureWithMotion_t</code> structure (instead
+of <code class="bb_code bb_code_inline nohighlight">vr::Texture_t</code>) and set the
+<code class="bb_code bb_code_inline nohighlight">Submit_TextureWithMotion</code> bit in
+<code class="bb_code bb_code_inline nohighlight">nSubmitFlags</code>.<br />
+<br />
+For the motion vectors image, use
+<code class="bb_code bb_code_inline nohighlight">R16G16B16A16_FLOAT</code> (Direct3D) or
+<code class="bb_code bb_code_inline nohighlight">VK_FORMAT_R16G16B16A16_SFLOAT</code> (Vulkan), with
+NDC motion from the previous frame to the current one in the red and green channels.<br />
+<br />
+Additionally, the application may set the
+<code class="bb_code bb_code_inline nohighlight">Submit_FrameDiscontinuity</code> bit in
+<code class="bb_code bb_code_inline nohighlight">nSubmitFlags</code> to indicate that motion
+smoothing should not be attempted between the previous frame and the current frame. This is useful
+to avoid a bad frame when transitioning game content (for example from a menu screen to gameplay) or
+when a large teleportation occurs (player resurrection or going through a portal).<br />
+<div class="bb_code cpp">
+    vr::VRTextureWithMotion_t texture = {}; // Color buffer (unchanged from before) texture.handle =
+    pColorTexture; texture.eType = vr::TextureType_DirectX; texture.eColorSpace =
+    vr::ColorSpace_Auto; // Depth information texture.depth.handle = pDepthTexture;
+    texture.depth.mProjection = vr::VRSystem()-&gt;GetProjectionMatrix( vr::Eye_Left, flNearZ,
+    flFarZ ); texture.depth.vRange = { 0.f, 1.f }; // The HMD pose this frame was rendered with
+    texture.mDeviceToAbsoluteTracking = hmdPose.mDeviceToAbsoluteTracking; // Motion vectors
+    texture.motion.handle = pMotionTexture; // How the app moved the player since the previous frame
+    texture.motion.mDeltaPose = deltaPose; vr::EVRSubmitFlags flags = vr::Submit_TextureWithMotion;
+    // Mark a discontinuity indicating that the previous frame and current frame have no correlation
+    if ( bScreenTransition ) flags = vr::EVRSubmitFlags( flags | vr::Submit_FrameDiscontinuity );
+    vr::VRCompositor()-&gt;Submit( vr::Eye_Left, &amp;texture, &amp;bounds, flags );
+</div>
+<br />
+The <code class="bb_code bb_code_inline nohighlight">handle</code>,
+<code class="bb_code bb_code_inline nohighlight">eType</code>,
+<code class="bb_code bb_code_inline nohighlight">eColorSpace</code>,
+<code class="bb_code bb_code_inline nohighlight">mDeviceToAbsoluteTracking</code>,
+<code class="bb_code bb_code_inline nohighlight">depth.handle</code>,
+<code class="bb_code bb_code_inline nohighlight">depth.mProjection</code> and
+<code class="bb_code bb_code_inline nohighlight">depth.vRange</code> fields are the same as for
+<code class="bb_code bb_code_inline nohighlight">vr::VRTextureWithPoseAndDepth_t</code> (see section
+above). The added fields are:<br />
+<br />
+<table>
+    <tbody>
+        <tr>
+            <th>Field</th>
+            <th>Description</th>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">motion.handle</code></td>
+            <td>
+                Optional. A per-pixel motion vector texture for this eye, of the same type as the
+                color texture (<code class="bb_code bb_code_inline nohighlight">eType</code>): an
+                <code class="bb_code bb_code_inline nohighlight">ID3D11Texture2D*</code> for D3D11,
+                or a pointer to a
+                <code class="bb_code bb_code_inline nohighlight">VRVulkanTextureData_t</code> for
+                Vulkan, etc.
+                <u
+                    >The compositor uses the same
+                    <code class="bb_code bb_code_inline nohighlight">pBounds</code> for the color,
+                    depth and motion textures.</u
+                >
+            </td>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">motion.mDeltaPose</code></td>
+            <td>
+                How much the app moved the player since the previous frame: smooth locomotion,
+                smooth and snap turns, vehicles.
+                <u
+                    >Don't include physical head motion; the compositor already has it from
+                    tracking.</u
+                ><br />
+                <br />
+                The pose is the <strong>previous</strong> frame's app space expressed in the
+                <strong>current</strong> frame's, in the tracking universe the poses are submitted
+                in. For example, moving the player 1 m forward gives a translation of 1 m backward.
+                Use identity when the app didn't move the player.
+            </td>
+        </tr>
+    </tbody>
+</table>
+<h2 class="bb_section"><a name="openxr_depth"></a>OpenXR: Submitting depth information</h2>
+<div class="bb_callout">
+    <div>
+        When developing new content, it is highly recommended to use the vendor-agnostic
+        <a href="#openxr_motion">OpenXR Depth+Motion-assisted reprojection</a> method instead of
+        only submitting depth information.
+    </div>
+</div>
+<br />
+With OpenXR, depth information and player movement can be sent to SteamVR with these two
+extensions:<br />
+<ul>
+    <li>
+        <a
+            href="https://registry.khronos.org/OpenXR/specs/1.0/html/xrspec.html#XR_KHR_composition_layer_depth"
+            target="_blank"
+            rel="noreferrer"
+            >XR_KHR_composition_layer_depth</a
+        >
+        for the depth of each view, chained to the projection layer in
+        <code class="bb_code bb_code_inline nohighlight">xrEndFrame</code>.<br />
+    </li>
+    <li>
+        <a href="#XR_VALVE_app_space_delta_pose">XR_VALVE_app_space_delta_pose</a> for the player's
+        movement, sent once per frame with
+        <code class="bb_code bb_code_inline nohighlight">xrSetAppSpaceDeltaPoseVALVE</code>. Without
+        this information, some gameplay elements such as teleportation or snap turn may cause
+        reprojection artifacts between frames.
+    </li>
+</ul>
+<br />
+Enable both in
+<code class="bb_code bb_code_inline nohighlight">XrInstanceCreateInfo::enabledExtensionNames</code>
+when the runtime lists them.<br />
+<br />
+<code class="bb_code bb_code_inline nohighlight">xrSetAppSpaceDeltaPoseVALVE</code> isn't exported
+by the OpenXR loader and must be retrieved with
+<code class="bb_code bb_code_inline nohighlight">xrGetInstanceProcAddr</code> after creating the
+instance with the extension enabled:<br />
+<div class="bb_code cpp">
+    PFN_xrSetAppSpaceDeltaPoseVALVE xrSetAppSpaceDeltaPoseVALVE = nullptr; xrGetInstanceProcAddr(
+    instance, "xrSetAppSpaceDeltaPoseVALVE", ( PFN_xrVoidFunction *
+    )&amp;xrSetAppSpaceDeltaPoseVALVE );
+</div>
+<br />
+Every frame, after <code class="bb_code bb_code_inline nohighlight">xrWaitFrame</code> and before
+<code class="bb_code bb_code_inline nohighlight">xrEndFrame</code>, report the player movement since
+the previous frame, relative to the
+<code class="bb_code bb_code_inline nohighlight">XrSpace</code> used when submitting the 1st
+projection layer.<br />
+<div class="bb_code cpp">
+    XrAppSpaceDeltaPoseSetInfoVALVE deltaInfo = { XR_TYPE_APP_SPACE_DELTA_POSE_SET_INFO_VALVE };
+    deltaInfo.appSpace = appSpace; // the XrSpace the projection layer is submitted in
+    deltaInfo.displayTime = frameState.predictedDisplayTime; deltaInfo.appSpaceDeltaPose =
+    bTeleported ? IdentityPose() : MultiplyPoses( InvertPose( T_prev ), T_cur ); deltaInfo.nearZ =
+    deltaInfo.farZ = 0.f; // Not used, set to 0. xrSetAppSpaceDeltaPoseVALVE( session,
+    &amp;deltaInfo );
+</div>
+<br />
+When submitting projection layers with
+<code class="bb_code bb_code_inline nohighlight">xrEndFrame</code>, append the
+<code class="bb_code bb_code_inline nohighlight">XrCompositionLayerDepthInfoKHR</code> structure to
+send depth information.<br />
+<div class="bb_code cpp">
+    // projectionViews is XrCompositionLayerProjectionView[] XrCompositionLayerDepthInfoKHR
+    depthInfo[ 2 ] = {}; for ( uint32_t i = 0; i &lt; 2; i++ ) { depthInfo[ i ].type =
+    XR_TYPE_COMPOSITION_LAYER_DEPTH_INFO_KHR; depthInfo[ i ].subImage.swapchain = depthSwapchain;
+    depthInfo[ i ].subImage.imageRect.offset = { 0, 0 }; depthInfo[ i ].subImage.imageRect.extent =
+    { width, height }; depthInfo[ i ].subImage.imageArrayIndex = i; depthInfo[ i ].minDepth = 0.f;
+    depthInfo[ i ].maxDepth = 1.f; depthInfo[ i ].nearZ = 0.05f; depthInfo[ i ].farZ = 1000.f;
+    projectionViews[ i ].next = &amp;depthInfo[ i ]; }
+</div>
+<h2 class="bb_subsection"><a name="2"></a>XrCompositionLayerDepthInfoKHR</h2>
+<br />
+Chain one to the <code class="bb_code bb_code_inline nohighlight">next</code> of each
+<code class="bb_code bb_code_inline nohighlight">XrCompositionLayerProjectionView</code>. See the
+<a
+    href="https://registry.khronos.org/OpenXR/specs/1.0/html/xrspec.html#XrCompositionLayerDepthInfoKHR"
+    target="_blank"
+    rel="noreferrer"
+    >OpenXR specification</a
+>
+for its fields.
+<h2 class="bb_subsection">
+    <a name="XR_VALVE_app_space_delta_pose"></a>XR_VALVE_app_space_delta_pose
+</h2>
+<br />
+The definitions for
+<code class="bb_code bb_code_inline nohighlight">XR_VALVE_app_space_delta_pose</code> are not in the
+OpenXR header distributed by Khronos. You can include the definitions below in your project:<br />
+<br />
+<div class="bb_code cpp">
+    #define XR_VALVE_app_space_delta_pose 1 #define XR_VALVE_app_space_delta_pose_SPEC_VERSION 1
+    #define XR_VALVE_APP_SPACE_DELTA_POSE_EXTENSION_NAME "XR_VALVE_app_space_delta_pose" #define
+    XR_TYPE_APP_SPACE_DELTA_POSE_SET_INFO_VALVE ((XrStructureType)1000084000) typedef XrFlags64
+    XrAppSpaceDeltaPoseSetFlagsVALVE; static const XrAppSpaceDeltaPoseSetFlagsVALVE
+    XR_APP_SPACE_DELTA_POSE_SET_LAST_WAIT_FRAME_BIT_VALVE = 0x00000001; typedef struct
+    XrAppSpaceDeltaPoseSetInfoVALVE { XrStructureType type; const void* XR_MAY_ALIAS next;
+    XrAppSpaceDeltaPoseSetFlagsVALVE flags; XrSpace appSpace; XrTime displayTime; XrPosef
+    appSpaceDeltaPose; float nearZ; float farZ; } XrAppSpaceDeltaPoseSetInfoVALVE; typedef XrResult
+    (XRAPI_PTR *PFN_xrSetAppSpaceDeltaPoseVALVE)(XrSession session, const
+    XrAppSpaceDeltaPoseSetInfoVALVE* setInfo);
+</div>
+<h2 class="bb_subsection"><a name="3"></a>xrSetAppSpaceDeltaPoseVALVE</h2>
+<br />
+Call it once per frame, before that frame's
+<code class="bb_code bb_code_inline nohighlight">xrEndFrame</code>, with an
+<code class="bb_code bb_code_inline nohighlight">XrAppSpaceDeltaPoseSetInfoVALVE</code>. The
+<code class="bb_code bb_code_inline nohighlight">type</code> and
+<code class="bb_code bb_code_inline nohighlight">next</code> fields are the same as for any OpenXR
+structure. The other fields are:<br />
+<br />
+<table>
+    <tbody>
+        <tr>
+            <th>Field</th>
+            <th>Description</th>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">flags</code></td>
+            <td>
+                <code class="bb_code bb_code_inline nohighlight">0</code>, or
+                <code class="bb_code bb_code_inline nohighlight"
+                    >XR_APP_SPACE_DELTA_POSE_SET_LAST_WAIT_FRAME_BIT_VALVE</code
+                >
+                to ignore <code class="bb_code bb_code_inline nohighlight">displayTime</code> and
+                use the frame from the most recent
+                <code class="bb_code bb_code_inline nohighlight">xrWaitFrame</code>. Only use the
+                flag if you call this after that frame's
+                <code class="bb_code bb_code_inline nohighlight">xrWaitFrame</code> and before the
+                next one.
+            </td>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">appSpace</code></td>
+            <td>
+                The space the delta is expressed in. Use the space the projection layer is submitted
+                in.
+            </td>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">displayTime</code></td>
+            <td>
+                The frame the values apply to: the same value as that frame's
+                <code class="bb_code bb_code_inline nohighlight">XrFrameEndInfo::displayTime</code>.
+            </td>
+        </tr>
+        <tr>
+            <td><code class="bb_code bb_code_inline nohighlight">appSpaceDeltaPose</code></td>
+            <td>
+                How much the app moved the player since the previous frame: smooth locomotion,
+                smooth and snap turns, vehicles.
+                <u
+                    >Don't include physical head motion; the compositor already has it from
+                    tracking.</u
+                ><br />
+                <br />
+                It's the <strong>current</strong> frame's app space expressed in the
+                <strong>previous</strong> frame's. For example, moving the player 1 m forward gives
+                a translation of <code class="bb_code bb_code_inline nohighlight">(0, 0, -1)</code>.
+                When teleporting, use identity.
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <code class="bb_code bb_code_inline nohighlight">nearZ</code>,
+                <code class="bb_code bb_code_inline nohighlight">farZ</code>
+            </td>
+            <td>Not used, set to 0.</td>
+        </tr>
+    </tbody>
+</table>
+<br />
+Limitations:<br />
+<ul>
+    <li>
+        <u
+            >The depth image is read with the corresponding color view's rectangle and array index.
+            You must lay it out in its swapchains the same way as the color swapchain</u
+        >.
+    </li>
+</ul>
+<br />
+Notes:<br />
+<ul>
+    <li>
+        A frame without a
+        <code class="bb_code bb_code_inline nohighlight">xrSetAppSpaceDeltaPoseVALVE</code> call is
+        treated as if the player didn't move.<br />
+    </li>
+    <li>
+        If you chain
+        <code class="bb_code bb_code_inline nohighlight">XrFrameSynthesisInfoEXT</code> or
+        <code class="bb_code bb_code_inline nohighlight">XrCompositionLayerSpaceWarpInfoFB</code>,
+        their values take precedence over
+        <code class="bb_code bb_code_inline nohighlight">xrSetAppSpaceDeltaPoseVALVE</code>, and you
+        don't need it (see
+        <a href="#openxr_motion">OpenXR: Submitting depth and motion vectors</a>).<br />
+    </li>
+    <li>
+        Submitting this structure is done through
+        <code class="bb_code bb_code_inline nohighlight">xrSetAppSpaceDeltaPoseVALVE</code> rather
+        than chaining a data structure to
+        <code class="bb_code bb_code_inline nohighlight">xrEndFrame</code> in order to facilitate
+        integration to engines like Unity, where the call can be done from a standalone
+        <code class="bb_code bb_code_inline nohighlight">MonoBehavior</code> script.
+    </li>
+</ul>
+<h2 class="bb_section"><a name="openxr_motion"></a>OpenXR: Submitting depth and motion vectors</h2>
+<br />
+Submitting motion vectors in addition to the depth information discussed above greatly aids the
+motion smoothing process. With OpenXR, applications can use
+<a
+    href="https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#XR_EXT_frame_synthesis"
+    target="_blank"
+    rel="noreferrer"
+    >XR_EXT_frame_synthesis</a
+>
+<u>instead of the two extensions listed earlier for depth information and player movement</u>.
+<br />
+<br />
+Enable the extension in
+<code class="bb_code bb_code_inline nohighlight">XrInstanceCreateInfo::enabledExtensionNames</code>
+when the runtime lists it.<br />
+<br />
+For the motion vectors image, use
+<code class="bb_code bb_code_inline nohighlight">R16G16B16A16_FLOAT</code> (Direct3D) or
+<code class="bb_code bb_code_inline nohighlight">VK_FORMAT_R16G16B16A16_SFLOAT</code> (Vulkan), with
+NDC motion from the previous frame to the current one in the red and green channels.<br />
+<br />
+When submitting projection layers with
+<code class="bb_code bb_code_inline nohighlight">xrEndFrame</code>, append the
+<code class="bb_code bb_code_inline nohighlight">XrFrameSynthesisInfoEXT</code> structure to send
+depth information, motion vectors and player movement.<br />
+<div class="bb_code cpp">
+    // projectionViews is XrCompositionLayerProjectionView[] XrFrameSynthesisInfoEXT synthesisInfo[
+    2 ] = {}; for ( uint32_t i = 0; i &lt; 2; i++ ) { synthesisInfo[ i ].type =
+    XR_TYPE_FRAME_SYNTHESIS_INFO_EXT; synthesisInfo[ i ].layerFlags = 0; synthesisInfo[ i
+    ].motionVectorSubImage.swapchain = motionSwapchain; synthesisInfo[ i
+    ].motionVectorSubImage.imageRect.offset = { 0, 0 }; synthesisInfo[ i
+    ].motionVectorSubImage.imageRect.extent = { width, height }; synthesisInfo[ i
+    ].motionVectorSubImage.imageArrayIndex = i; synthesisInfo[ i ].motionVectorScale = { 1.f, 1.f,
+    1.f, 1.f }; synthesisInfo[ i ].motionVectorOffset = { 0.f, 0.f, 0.f, 0.f }; synthesisInfo[ i
+    ].appSpaceDeltaPose = bTeleported ? IdentityPose() : MultiplyPoses( InvertPose( T_prev ), T_cur
+    ); synthesisInfo[ i ].depthSubImage.swapchain = depthSwapchain; synthesisInfo[ i
+    ].depthSubImage.imageRect.offset = { 0, 0 }; synthesisInfo[ i ].depthSubImage.imageRect.extent =
+    { width, height }; synthesisInfo[ i ].depthSubImage.imageArrayIndex = i; synthesisInfo[ i
+    ].minDepth = 0.f; synthesisInfo[ i ].maxDepth = 1.f; synthesisInfo[ i ].nearZ = 0.05f;
+    synthesisInfo[ i ].farZ = 1000.f; projectionViews[ i ].next = &amp;synthesisInfo[ i ]; }
+</div>
+<h2 class="bb_subsection"><a name="4"></a>XrFrameSynthesisInfoEXT</h2>
+<br />
+Chain one to the <code class="bb_code bb_code_inline nohighlight">next</code> of each
+<code class="bb_code bb_code_inline nohighlight">XrCompositionLayerProjectionView</code>. See the
+<a
+    href="https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#XrFrameSynthesisInfoEXT"
+    target="_blank"
+    rel="noreferrer"
+    >OpenXR specification</a
+>
+for details on all fields.<br />
+<br />
+Limitations:<br />
+<ul>
+    <li>
+        <u
+            >The depth and motion vector images are read with the corresponding color view's
+            rectangle and array index. You must lay them out in their swapchains the same way as the
+            color swapchain</u
+        >.<br />
+    </li>
+    <li>
+        <code class="bb_code bb_code_inline nohighlight">layerFlags</code> is ignored, including
+        <code class="bb_code bb_code_inline nohighlight"
+            >XR_FRAME_SYNTHESIS_INFO_USE_2D_MOTION_VECTOR_BIT_EXT</code
+        >
+        and
+        <code class="bb_code bb_code_inline nohighlight"
+            >XR_FRAME_SYNTHESIS_INFO_REQUEST_RELAXED_FRAME_INTERVAL_BIT_EXT</code
+        >.<br />
+    </li>
+    <li>
+        <code class="bb_code bb_code_inline nohighlight">motionVectorScale</code> and
+        <code class="bb_code bb_code_inline nohighlight">motionVectorOffset</code> are ignored.
+        Write the motion vectors with no scale or offset, in the same format as
+        <a
+            href="https://registry.khronos.org/OpenXR/specs/1.0/html/xrspec.html#XR_FB_space_warp"
+            target="_blank"
+            rel="noreferrer"
+            >XR_FB_space_warp</a
+        >.
+    </li>
+</ul>
